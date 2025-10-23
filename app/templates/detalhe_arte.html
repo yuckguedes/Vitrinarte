@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+
+{% block main %}
+
+<div class="container my-5">
+    <div class="text-center">
+        <h1 class="fw-bold mb-4">{{ arte.nome }}</h1>
+        
+        {% if arte.imagem %}
+        <img src="{{ arte.imagem }}" alt="Imagem da obra '{{ arte.nome }}'" 
+             class="img-fluid rounded shadow mb-4" 
+             style="width: 80%; max-width: 500px; max-height: 700px;">
+        {% else %}
+        <img src="{{ url_for('static', filename='uploads/loading.png') }}" 
+             alt="Imagem não disponível"
+             class="img-fluid rounded shadow mb-4" 
+             style="width: 80%; max-width: 900px; height: auto;">
+        {% endif %}
+
+        <p class="text-muted">{{ arte.descricao.replace('\n', '<br>') | safe or "Sem descrição disponível." }}</p>
+
+
+        <a
+        href="https://wa.me/5589994043733?text={{ mensagem_whatsapp|urlencode }}"
+        target="_blank"
+        class="btn btn-success"
+        >
+        Tenho interesse na obra
+        </a>
+    </div>
+</div>
+
+
+{% endblock %}
+
+

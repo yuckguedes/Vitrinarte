@@ -1,0 +1,24 @@
+Arquivos de ambiente e temporários
+
+.env
+*.pyc
+pycache/
+
+Pastas de ambiente virtual
+
+venv/
+env/
+
+Arquivos de banco de dados SQLite (Não precisamos mais deles, mas bom ignorar)
+
+*.db
+*.sqlite3
+
+Arquivos de logs
+
+*.log
+
+Arquivos de IDEs (Opcional, mas recomendado)
+
+.vscode/
+.idea/

@@ -33,16 +33,19 @@ def login():
 def registrar():
     form = RegisterForm()
     if form.validate_on_submit():
-        user_existente = User.query.filter_by(username=form.username.data).first()
-        if user_existente:
-            flash('Usuário já existe!', 'danger')
+        usuario_existente = User.query.filter(
+            (User.username == form.username.data) | (User.email == form.email.data)
+        ).first()
+
+        if usuario_existente:
+            flash('Email ou nome de usuário já cadastrados', 'danger')
         else:
             novo_usuario = User(
-                username=form.username.data, 
-                email=form.email.data, 
-                telefone=form.telefone.data, 
+                username=form.username.data,
+                email=form.email.data,
+                telefone=form.telefone.data,
                 password=form.password.data
-                )
+            )
             db.session.add(novo_usuario)
             db.session.commit()
             flash('Conta criada com sucesso!', 'success')

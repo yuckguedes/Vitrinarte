@@ -1,10 +1,12 @@
-from flask import Blueprint, render_template, redirect, url_for, flash
+import os
+from flask import Blueprint, render_template, redirect, url_for, flash, current_app
 from flask_login import login_required, current_user
 from datetime import datetime
+from werkzeug.utils import secure_filename
 from app import db
 from app.models.tables import Arte
 from app.models.forms import ArteForm
-from app.cloudinary_config import cloudinary
+from app.cloudinary_config import cloudinary, CLOUDINARY_ENABLED
 from cloudinary.uploader import upload, destroy
 
 artes_bp = Blueprint('artes', __name__)
@@ -12,9 +14,26 @@ artes_bp = Blueprint('artes', __name__)
 # Função para gerar um nome para as imagens para mandar ao cloudinary, evitando também duplicação de imagem
 def gerar_nome_seguro(original_filename, usuario_id):
     timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
-    nome_seguro = original_filename.replace(" ", "_")  # evita problemas no Cloudinary
+    nome_seguro = secure_filename(original_filename).replace(" ", "_")
     novo_nome = f"{usuario_id}_{timestamp}_{nome_seguro}"
     return novo_nome
+
+
+def salvar_imagem_local(imagem, usuario_id):
+    nome_arquivo = gerar_nome_seguro(imagem.filename, usuario_id)
+    caminho = os.path.join(current_app.config['UPLOAD_FOLDER'], nome_arquivo)
+    imagem.save(caminho)
+    return url_for('static', filename=f'uploads/{nome_arquivo}'), nome_arquivo
+
+
+def remover_imagem_local(caminho_arquivo):
+    if not caminho_arquivo:
+        return
+
+    nome_arquivo = caminho_arquivo.split('/')[-1]
+    caminho = os.path.join(current_app.config['UPLOAD_FOLDER'], nome_arquivo)
+    if os.path.exists(caminho):
+        os.remove(caminho)
 
 
 # Rota para criar arte
@@ -29,15 +48,24 @@ def criar_arte():
         imagem = form.imagem.data
 
         url_imagem = None
-        if imagem:
-            nome_imagem = gerar_nome_seguro(imagem.filename, current_user.id)
-            
-            # Upload para Cloudinary
-            resultado = upload(imagem, public_id=nome_imagem, folder="artes_usuarios")
+        public_id = None
 
-            # Pegamos a URL da imagem salva no Cloudinary
-            url_imagem = resultado.get("secure_url")
-            public_id = resultado.get("public_id")
+        if imagem:
+            if CLOUDINARY_ENABLED:
+                try:
+                    nome_imagem = gerar_nome_seguro(imagem.filename, current_user.id)
+                    resultado = upload(imagem, public_id=nome_imagem, folder="artes_usuarios")
+                    url_imagem = resultado.get("secure_url")
+                    public_id = resultado.get("public_id")
+                except Exception as exc:
+                    flash(f"Não foi possível fazer o upload da imagem: {exc}", "danger")
+                    return render_template('criar.html', form=form)
+            else:
+                try:
+                    url_imagem, public_id = salvar_imagem_local(imagem, current_user.id)
+                except Exception as exc:
+                    flash(f"Não foi possível salvar a imagem localmente: {exc}", "danger")
+                    return render_template('criar.html', form=form)
 
         nova_arte = Arte(
             nome=nome,
@@ -53,7 +81,7 @@ def criar_arte():
         flash("Arte criada com sucesso!", "success")
         return redirect(url_for('routes.index'))
 
-    return render_template('/criar.html', form=form)
+    return render_template('criar.html', form=form)
 
 
 #Rota para editar a arte criada
@@ -62,12 +90,11 @@ def criar_arte():
 def editar_arte(id):
     arte = Arte.query.get_or_404(id)
 
-    # Garante que o usuário só edite suas próprias artes
     if arte.usuario_id != current_user.id:
         flash("Você não tem permissão para editar essa arte.", "danger")
         return redirect(url_for('routes.index'))
 
-    form = ArteForm(obj=arte)  # Pré-preenche com dados atuais
+    form = ArteForm(obj=arte)
 
     if form.validate_on_submit():
         arte.nome = form.nome.data
@@ -75,19 +102,27 @@ def editar_arte(id):
 
         imagem_nova = form.imagem.data
         if imagem_nova:
+            if CLOUDINARY_ENABLED:
+                try:
+                    if arte.imagem_public_id:
+                        destroy(arte.imagem_public_id)
 
-            # Deleta a imagem antiga no Cloudinary, se houver
-            if arte.imagem_public_id:
-                destroy(arte.imagem_public_id)
+                    nome_imagem = gerar_nome_seguro(imagem_nova.filename, current_user.id)
+                    resultado = upload(imagem_nova, public_id=nome_imagem, folder="artes_usuarios")
+                    arte.imagem = resultado.get("secure_url")
+                    arte.imagem_public_id = resultado.get("public_id")
+                except Exception as exc:
+                    flash(f"Não foi possível atualizar a imagem: {exc}", "danger")
+                    return render_template('editar_arte.html', form=form, arte=arte)
+            else:
+                try:
+                    if arte.imagem_public_id:
+                        remover_imagem_local(arte.imagem)
 
-            nome_imagem = gerar_nome_seguro(imagem_nova.filename, current_user.id)
-
-            # Envia nova imagem pro Cloudinary
-            resultado = upload(imagem_nova, public_id=nome_imagem, folder="artes_usuarios")
-
-            # Atualiza a URL e public_id da imagem
-            arte.imagem = resultado.get("secure_url")
-            arte.imagem_public_id = resultado.get("public_id")
+                    arte.imagem, arte.imagem_public_id = salvar_imagem_local(imagem_nova, current_user.id)
+                except Exception as exc:
+                    flash(f"Não foi possível atualizar a imagem localmente: {exc}", "danger")
+                    return render_template('editar_arte.html', form=form, arte=arte)
 
         db.session.commit()
         flash("Arte atualizada com sucesso!", "success")
@@ -106,11 +141,14 @@ def excluir_arte(id):
         flash("Você não tem permissão para excluir essa arte.", "danger")
         return redirect(url_for('routes.index'))
 
-    # Exclui imagem do Cloudinary
-    if (arte.imagem_public_id):
-        destroy(arte.imagem_public_id)
+    if CLOUDINARY_ENABLED and arte.imagem_public_id:
+        try:
+            destroy(arte.imagem_public_id)
+        except Exception:
+            pass
+    elif arte.imagem and arte.imagem.startswith('/static/uploads/'):
+        remover_imagem_local(arte.imagem)
 
-    # Remove arte do banco
     db.session.delete(arte)
     db.session.commit()
 

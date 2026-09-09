@@ -26,7 +26,7 @@
                         <a class="nav-link" href="/">Início</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="#">Artistas</a>
+                        <a class="nav-link" href="{{ url_for('routes.artistas') }}">Artistas</a>
                     </li>
                     {% if current_user.is_authenticated %}
                     <li class="nav-item">
@@ -61,31 +61,27 @@
     <!-- MAIN CONTENT -->
     <main class="container my-5 flex-grow-1">
         {% block main %}
-        <h1 class="fw-bold text-center mb-5">Artes em Destaque</h1>
+        <div class="page-header text-center mb-5">
+            <span class="eyebrow">Galeria selecionada</span>
+            <h1 class="fw-bold display-6">Artes em Destaque</h1>
+        </div>
     
         {% if artes %}
-        <div class="d-flex flex-column gap-5 align-items-center">
+        <div class="art-grid">
             {% for arte in artes %}
-            <div class="d-flex flex-column align-items-center w-100">
-                <div class="col-12 col-sm-8 col-md-6 col-lg-6">
+            <article class="art-card">
+                <div class="art-image-wrap">
                     {% if arte.imagem %}
-                        <img src="{{ arte.imagem }}" 
-                            class="img-fluid rounded shadow mb-3"
-                            style="max-width: 100%; max-height: 400px; width: auto; height: auto; object-fit: cover; display: block; margin: 0 auto;"
-                            alt="Imagem da arte">
+                        <img src="{{ arte.imagem }}" class="art-image" alt="Imagem da arte">
                     {% else %}
-                        <img src="{{ url_for('static', filename='uploads/loading.png') }}" 
-                            class="img-fluid rounded shadow mb-3"
-                            style="max-width: 100%; max-height: 400px; width: auto; height: auto; object-fit: cover; display: block; margin: 0 auto;"
-                            alt="Imagem da arte">
+                        <img src="{{ url_for('static', filename='uploads/loading.png') }}" class="art-image" alt="Imagem da arte">
                     {% endif %}
-
                 </div>
-                <div class="text-center mt-3">
-                    <h2 class="fw-semibold">{{ arte.nome }}</h2>
-                    <a href="{{ url_for('artes.detalhar_obra', id=arte.id) }}" class="btn btn-dark mt-2">Detalhes</a>
+                <div class="art-body text-center">
+                    <h2 class="art-title">{{ arte.nome }}</h2>
+                    <a href="{{ url_for('artes.detalhar_obra', id=arte.id) }}" class="btn btn-art">Detalhes</a>
                 </div>
-            </div>
+            </article>
             {% endfor %}
         </div>
 
@@ -126,7 +122,7 @@
     <!-- FOOTER -->
     <footer class="text-white text-center py-4 mt-auto">
         <div class="container">
-            <p class="mb-1">&copy; 2025 Vitrinarte - Todos os direitos reservados</p>
+            <p class="mb-1">&copy; 2026 Vitrinarte - Todos os direitos reservados</p>
         </div>
     </footer>
 

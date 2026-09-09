@@ -10,6 +10,8 @@ class User(db.Model, UserMixin):
     email = db.Column(db.String(150), unique=True, nullable=False)
     telefone = db.Column(db.String(20), nullable=False)
     password = db.Column(db.String(200), nullable=False)
+    artes = db.relationship('Arte', backref='usuario', lazy=True, cascade='all, delete-orphan')
+    artes = db.relationship('Arte', backref='usuario', lazy=True, cascade='all, delete-orphan')
 
     def __init__(self, username, email, telefone, password):
         self.username = username

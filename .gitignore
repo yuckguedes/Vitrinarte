@@ -14,6 +14,11 @@ Arquivos de banco de dados SQLite (Não precisamos mais deles, mas bom ignorar)
 *.db
 *.sqlite3
 
+Uploads locais gerados pelo sistema
+
+app/static/uploads/*
+!app/static/uploads/.gitkeep
+
 Arquivos de logs
 
 *.log
